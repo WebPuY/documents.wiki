@@ -106,30 +106,28 @@ iOS启动是从用户点击App图标开始到appDelegate didFinishLaunching方�
 
 观察编译时长的构成，大头主体由4部分组成：
 
-原生代码编译与链接(oc/swift)
+* 原生代码编译与链接(oc/swift)
+* Pods第三方编译
 
-Pods第三方编译
 ReactNative打包jsbundle 77s 83s 80.4s 78.5s 76.3s 72.8s 74.9s
 Flutter编译flutter.bundle 39.2s 26.5s 25.1s 24.4s 32s 27s 25.8s
+
 对于第1与2点，原生代码及pods的编译，会产生缓存，第一次编译虽然耗时比较长，但一旦编译过一次，下次再编译时无需再参与编译。
 
 而且，我们修改原生代码的频率也不会太高，大多数情况下能命中缓存，对开发调试过程中，多次编译总耗时的影响不大。
 
 
-
-第3点，观察ReactNative打包脚本，发现每次在运行编译时，都会进行jsbundle的重新打包。
+* 观察ReactNative打包脚本，发现每次在运行编译时，都会进行jsbundle的重新打包。
 
 事实上，当开发人员在编译时，并不需要实时编译jsbundle包，通常是通过连接RN的Server，来调试RN界面。打包这一步，本地调试时是可以省略的。
-
 阅读打包脚本，配置SKIP_BUNDLING，即可跳过jsbundle的打包。于是我在Xcode中添加自定义字段SKIP_BUNDLING，debug模式下顺利减少77s。
 
 
-
-第4点，观察Flutter在编译时，每次都会重新执行build->embed->thin，过程耗时39s。但flutter仅仅由部分同学开发，如果我不主动git拉取更新flutter，flutter代码就无变动。
+* 观察Flutter在编译时，每次都会重新执行build->embed->thin，过程耗时39s。但flutter仅仅由部分同学开发，如果我不主动git拉取更新flutter，flutter代码就无变动。
 
 代码未变，重复编译，是一种浪费。如果能在编译前，判断是否发生了flutter文件改变（hash或watchman），就不用每次都执行编译了。
 
-于是我修改了其flutter脚本，在编译flutter成功后，记录当前flutter文件夹的hash值，下次执行编译时，先hash一下flutter文件夹，再判断是否执行编译。
+于是修改了其flutter脚本，在编译flutter成功后，记录当前flutter文件夹的hash值，下次执行编译时，先hash一下flutter文件夹，再判断是否执行编译。
 
 hash耗时5秒（后续会做优化），39-5=34，顺利减少34s。
 
